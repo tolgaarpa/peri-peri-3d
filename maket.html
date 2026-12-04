@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mekân 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: bir mimari maketin etrafında dönmek gibi, sakin ve net
+   IDEA beyaz karton mimari maket; zeminler oda oda renkli malzeme
+   PICTURE ekranı dolduran döndürülebilir 3D maket, odaların adları üstünde
+   COLOUR beyaz zemin (gece #14171b), mürekkep #16202a, maket beyazı, oda renkleri, vurgu #d6127e
+   TYPE Archivo 700 başlık + Archivo 500 metin
+   LAYOUT maket tam ekran; sol üstte künye kartı, altta görünüm düğmeleri; telefonda kart üstte dar, düğmeler altta */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14171b);--ink:light-dark(#16202a,#e9edf1);--card:light-dark(#ffffffe6,#1d2228e6);--line:light-dark(#d5dbe0,#33393f);--acc:#d6127e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.5 Archivo,system-ui,sans-serif;overflow:hidden}
+#sahne{position:fixed;inset:0}
+#sahne canvas{display:block;width:100%;height:100%;cursor:grab}
+.kart{position:fixed;top:16px;left:16px;max-width:min(360px,calc(100% - 32px));background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;backdrop-filter:blur(6px)}
+h1{font:700 clamp(26px,4vw,34px)/1.05 Archivo,system-ui,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.kart p{margin:0;font-size:14px}
+.lej{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:13px}
+.lej span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.lej i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1px solid #0002}
+.dugmeler{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 32px)}
+button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.etiket{position:fixed;transform:translate(-50%,-50%);font:700 14px Archivo,system-ui,sans-serif;color:#16202a;background:#ffffffd9;padding:2px 8px;border-radius:6px;pointer-events:none;white-space:nowrap}
+#durum{position:fixed;inset:0;display:grid;place-items:center;font-size:15px}
+@media(max-width:600px){.kart{padding:10px 12px}.kart p{font-size:13px}.lej{display:none}button{padding:0 12px;font-size:14px}}
+</style>
+</head>
+<body>
+<div id="sahne"></div>
+<div id="durum">3D maket yükleniyor…</div>
+<div class="kart">
+  <h1>Mekân 3D</h1>
+  <p>Eskiz 2 planından. Sürükle: döndür · iki parmak / tekerlek: yakınlaş. Duvar yüksekliği 280 cm, kalınlık 15 cm (varsayım).</p>
+  <div class="lej" id="lej"></div>
+</div>
+<div class="dugmeler">
+  <button id="b-kose" aria-pressed="true">Köşeden</button>
+  <button id="b-ust" aria-pressed="false">Üstten</button>
+  <button id="b-kes" aria-pressed="false">Duvarları kes</button>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const VERI = {"yukseklik": 280, "kutular": [{"b": [-527.5, -418, -7.5, 7.5, 0, 280], "k": "duvar"}, {"b": [-418, -328, -7.5, 7.5, 210, 280], "k": "duvar"}, {"b": [-328, -182, -7.5, 7.5, 0, 280], "k": "duvar"}, {"b": [-182, -122, -7.5, 7.5, 0, 90], "k": "duvar"}, {"b": [-182, -122, -7.5, 7.5, 210, 280], "k": "duvar"}, {"b": [-122, 30, -7.5, 7.5, 0, 280], "k": "duvar"}, {"b": [30, 120, -7.5, 7.5, 210, 280], "k": "duvar"}, {"b": [120, 327.5, -7.5, 7.5, 0, 280], "k": "duvar"}, {"b": [312.5, 327.5, -7.5, 247.5, 0, 280], "k": "duvar"}, {"b": [312.5, 377.5, 232.5, 247.5, 0, 280], "k": "duvar"}, {"b": [362.5, 377.5, 232.5, 522.5, 0, 280], "k": "duvar"}, {"b": [332.5, 377.5, 507.5, 522.5, 0, 280], "k": "duvar"}, {"b": [332.5, 347.5, 507.5, 577.5, 0, 280], "k": "duvar"}, {"b": [332.5, 377.5, 562.5, 577.5, 0, 280], "k": "duvar"}, {"b": [362.5, 377.5, 562.5, 862.5, 0, 280], "k": "duvar"}, {"b": [-192.5, 377.5, 847.5, 862.5, 0, 280], "k": "duvar"}, {"b": [-192.5, -177.5, 792.5, 862.5, 0, 280], "k": "duvar"}, {"b": [-402.5, -177.5, 792.5, 807.5, 0, 280], "k": "duvar"}, {"b": [-402.5, -387.5, 592.5, 807.5, 0, 280], "k": "duvar"}, {"b": [-527.5, -512.5, -7.5, 607.5, 0, 280], "k": "duvar"}, {"b": [-7.5, 7.5, -7.5, 862.5, 0, 280], "k": "duvar"}, {"b": [-527.5, -120, 592.5, 607.5, 0, 280], "k": "duvar"}, {"b": [-120, -30, 592.5, 607.5, 210, 280], "k": "duvar"}, {"b": [-30, 7.5, 592.5, 607.5, 0, 280], "k": "duvar"}, {"b": [-292.5, -277.5, -7.5, 607.5, 0, 280], "k": "duvar"}, {"b": [-527.5, -277.5, 472.5, 487.5, 0, 280], "k": "duvar"}, {"b": [-427.5, -412.5, 472.5, 607.5, 0, 280], "k": "duvar"}, {"b": [-308.5, -261.5, 150, 197, 0, 280], "k": "kolon"}, {"b": [-30, 0, 180, 250, 0, 280], "k": "kolon"}, {"b": [-512.5, -427.5, 480, 500, 0, 17], "k": "merdiven"}, {"b": [-512.5, -427.5, 500, 520, 0, 34], "k": "merdiven"}, {"b": [-512.5, -427.5, 520, 540, 0, 51], "k": "merdiven"}, {"b": [-512.5, -427.5, 540, 560, 0, 68], "k": "merdiven"}, {"b": [-512.5, -427.5, 560, 580, 0, 85], "k": "merdiven"}, {"b": [-512.5, -427.5, 580, 600, 0, 102], "k": "merdiven"}, {"b": [-420, -416, 7.5, 90, 0, 210], "k": "kapi"}, {"b": [28, 32, 7.5, 90, 0, 210], "k": "kapi"}, {"b": [-122, -118, 607.5, 690, 0, 210], "k": "kapi"}, {"b": [-182, -122, -2, 2, 90, 210], "k": "cam"}], "zeminler": [{"ad": "tuvaletler", "k": "tuvalet", "p": [[-395, 600], [0, 600], [0, 855], [-185, 855], [-185, 800], [-395, 800]], "e": [-260, 720]}, {"ad": "mutfak", "k": "mutfak", "p": [[-285, 0], [0, 0], [0, 600], [-285, 600]], "e": [-150, 400]}, {"ad": "oturma alanı", "k": "oturma", "p": [[0, 0], [320, 0], [320, 240], [370, 240], [370, 515], [340, 515], [340, 570], [370, 570], [370, 855], [0, 855]], "e": [185, 430]}, {"ad": "merdiven", "k": "merdiven", "p": [[-520, 480], [-420, 480], [-420, 600], [-520, 600]], "e": [-470, 640]}, {"ad": "", "k": "kucuk", "p": [[-420, 480], [-285, 480], [-285, 600], [-420, 600]], "e": null}, {"ad": "sol oda", "k": "solOda", "p": [[-520, 0], [-285, 0], [-285, 480], [-520, 480]], "e": [-440, 300]}], "cizgiler": [[[-285.0, 20.0], [-278.4, 30.2], [-272.0, 40.6], [-266.0, 51.3], [-260.3, 62.0], [-254.9, 73.0], [-249.8, 84.1], [-245.1, 95.3], [-240.7, 106.7], [-236.6, 118.2], [-232.9, 129.8], [-229.5, 141.5], [-226.5, 153.3], [-223.8, 165.2], [-221.5, 177.2], [-219.5, 189.2], [-217.9, 201.3], [-216.6, 213.5], [-215.7, 225.6], [-215.2, 237.8], [-215.0, 250.0], [-215.2, 262.2], [-215.7, 274.4], [-216.6, 286.5], [-217.9, 298.7], [-219.5, 310.8], [-221.5, 322.8], [-223.8, 334.8], [-226.5, 346.7], [-229.5, 358.5], [-232.9, 370.2], [-236.6, 381.8], [-240.7, 393.3], [-245.1, 404.7], [-249.8, 415.9], [-254.9, 427.0], [-260.3, 438.0], [-266.0, 448.7], [-272.0, 459.4], [-278.4, 469.8], [-285.0, 480.0]], [[-520.0, 0.0], [-517.0, -6.9], [-513.6, -13.7], [-509.9, -20.2], [-505.7, -26.5], [-501.2, -32.5], [-496.3, -38.3], [-491.1, -43.7], [-485.5, -48.9], [-479.7, -53.7], [-473.6, -58.1], [-467.2, -62.2], [-460.6, -65.8], [-453.8, -69.1], [-446.8, -72.0], [-439.7, -74.4], [-432.4, -76.4], [-425.0, -78.0], [-417.6, -79.1], [-410.0, -79.8], [-402.5, -80.0], [-395.0, -79.8], [-387.4, -79.1], [-380.0, -78.0], [-372.6, -76.4], [-365.3, -74.4], [-358.2, -72.0], [-351.2, -69.1], [-344.4, -65.8], [-337.8, -62.2], [-331.4, -58.1], [-325.3, -53.7], [-319.5, -48.9], [-313.9, -43.7], [-308.7, -38.3], [-303.8, -32.5], [-299.3, -26.5], [-295.1, -20.2], [-291.4, -13.7], [-288.0, -6.9], [-285.0, 0.0]], [[-515.0, 468.0], [-510.2, 464.7], [-503.8, 460.5], [-496.2, 455.5], [-487.8, 449.9], [-478.8, 443.8], [-469.4, 437.4], [-460.0, 430.9], [-451.0, 424.4], [-442.6, 418.1], [-435.0, 412.0], [-428.1, 406.2], [-421.4, 400.3], [-414.9, 394.4], [-408.6, 388.5], [-402.5, 382.6], [-396.6, 376.5], [-390.9, 370.3], [-385.4, 364.0], [-380.1, 357.6], [-375.0, 351.0], [-370.0, 344.2], [-364.9, 337.4], [-360.0, 330.4], [-355.2, 323.3], [-350.6, 316.1], [-346.4, 308.7], [-342.7, 301.2], [-339.5, 293.6], [-336.9, 285.9], [-335.0, 278.0], [-333.8, 269.9], [-333.2, 261.4], [-333.1, 252.7], [-333.5, 243.9], [-334.4, 235.0], [-335.7, 226.1], [-337.5, 217.3], [-339.6, 208.6], [-342.2, 200.1], [-345.0, 192.0], [-348.3, 184.1], [-352.1, 176.4], [-356.4, 168.8], [-361.2, 161.3], [-366.2, 153.9], [-371.6, 146.7], [-377.3, 139.6], [-383.1, 132.6], [-389.0, 125.8], [-395.0, 119.0], [-401.3, 112.3], [-408.2, 105.6], [-415.5, 99.1], [-423.0, 92.6], [-430.6, 86.2], [-438.2, 80.1], [-445.6, 74.2], [-452.6, 68.5], [-459.1, 63.1], [-465.0, 58.0], [-470.4, 53.2], [-475.6, 48.5], [-480.5, 44.0], [-485.1, 39.7], [-489.4, 35.7], [-493.3, 32.0], [-496.9, 28.6], [-500.0, 25.6], [-502.8, 23.1], [-505, 21]]]};
+const RENK = {duvar:0xf4f4f2,kolon:0x8a8f94,merdiven:0x7fbf6a,kapi:0xd9b23a,cam:0x8fd3e8,
+  tuvalet:0x9cc9d9,mutfak:0xe3a27a,oturma:0xd8b483,kucuk:0xc9c9c4,solOda:0xb9cfa6};
+const ADLAR = {tuvalet:'Tuvaletler',mutfak:'Mutfak',oturma:'Oturma alanı',merdiven:'Merdiven',solOda:'Sol oda'};
+const hex = n => '#'+n.toString(16).padStart(6,'0');
+document.getElementById('lej').innerHTML = Object.keys(ADLAR).map(k=>`<span><i style="background:${hex(RENK[k])}"></i>${ADLAR[k]}</span>`).join('');
+
+const kutu = document.getElementById('sahne');
+const durum = document.getElementById('durum');
+if (!window.THREE || !THREE.OrbitControls) { durum.textContent = '3D kütüphanesi yüklenemedi, sayfayı yenile.'; }
+else {
+  durum.remove();
+  const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  kutu.appendChild(renderer.domElement);
+  const sahne = new THREE.Scene();
+  const kamera = new THREE.PerspectiveCamera(40, 1, 10, 20000);
+  // plan (x, y, z) -> three (x, z, -y); merkez plan ortası
+  const MX = -75, MY = 430;
+  const P = (x, y, z) => new THREE.Vector3(x - MX, z, -(y - MY));
+
+  sahne.add(new THREE.HemisphereLight(0xffffff, 0xc9c2b4, 0.8));
+  const gunes = new THREE.DirectionalLight(0xffffff, 0.35);
+  gunes.position.set(-700, 1400, 900); gunes.castShadow = true;
+  gunes.shadow.mapSize.set(2048, 2048); gunes.shadow.bias = -0.0008; gunes.shadow.normalBias = 2;
+  Object.assign(gunes.shadow.camera, {left:-900, right:900, top:900, bottom:-900, near:100, far:4000});
+  sahne.add(gunes);
+
+  const duvarlar = [];
+  for (const k of VERI.kutular) {
+    const [x1,x2,y1,y2,z1,z2] = k.b;
+    const g = new THREE.BoxGeometry(x2-x1, z2-z1, y2-y1);
+    const m = new THREE.MeshStandardMaterial({color: RENK[k.k], roughness: .85,
+      transparent: k.k==='cam', opacity: k.k==='cam' ? .45 : 1});
+    const mesh = new THREE.Mesh(g, m);
+    mesh.position.copy(P((x1+x2)/2, (y1+y2)/2, (z1+z2)/2));
+    mesh.castShadow = k.k!=='cam'; mesh.receiveShadow = true;
+    mesh.userData = {z1, z2, tur: k.k};
+    sahne.add(mesh);
+    if (k.k==='duvar' || k.k==='kolon' || k.k==='kapi') duvarlar.push(mesh);
+    const kenar = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({color:0x5a6066}));
+    mesh.add(kenar);
+  }
+  for (const z of VERI.zeminler) {
+    const s = new THREE.Shape(z.p.map(([x,y]) => new THREE.Vector2(x - MX, y - MY)));
+    const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI/2);
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: RENK[z.k], roughness: .95}));
+    mesh.position.y = .5; mesh.receiveShadow = true; mesh.renderOrder = -1; sahne.add(mesh);
+  }
+  for (const c of VERI.cizgiler) {
+    const g = new THREE.BufferGeometry().setFromPoints(c.map(([x,y]) => P(x, y, 1.5)));
+    sahne.add(new THREE.Line(g, new THREE.LineBasicMaterial({color:0xd6127e})));
+  }
+  const taban = new THREE.Mesh(new THREE.CircleGeometry(1400, 64), new THREE.ShadowMaterial({opacity:.18}));
+  taban.rotateX(-Math.PI/2); taban.receiveShadow = true; sahne.add(taban);
+
+  const etiketler = VERI.zeminler.filter(z => z.e).map(z => {
+    const el = document.createElement('div'); el.className = 'etiket'; el.textContent = z.ad;
+    document.body.appendChild(el); return {el, v: P(z.e[0], z.e[1], 40)};
+  });
+
+  const kontrol = new THREE.OrbitControls(kamera, renderer.domElement);
+  kontrol.enableDamping = false; kontrol.maxPolarAngle = Math.PI/2 - .03;
+  kontrol.minDistance = 250; kontrol.maxDistance = 9000;
+
+  const ciz = () => {
+    renderer.render(sahne, kamera);
+    const W = kutu.clientWidth, Hh = kutu.clientHeight;
+    for (const e of etiketler) {
+      const p = e.v.clone().project(kamera);
+      e.el.style.display = p.z < 1 ? '' : 'none';
+      e.el.style.left = ((p.x+1)/2*W)+'px'; e.el.style.top = ((1-p.y)/2*Hh)+'px';
+    }
+  };
+  const boyut = () => {
+    const W = kutu.clientWidth, Hh = kutu.clientHeight;
+    renderer.setSize(W, Hh, false); kamera.aspect = W/Hh; kamera.updateProjectionMatrix(); ciz();
+  };
+  const bak = (konum, fov) => { kamera.fov = fov; kamera.updateProjectionMatrix(); kamera.position.copy(konum); kontrol.target.set(0, 60, 0); kontrol.update(); ciz(); };
+  const kose = () => bak(new THREE.Vector3(800, 2000, 1250), 40);
+  const ust = () => bak(new THREE.Vector3(0.01, 6600, 1), 12);
+  kontrol.addEventListener('change', ciz);   // yalnız hareket olunca çizer, boşta işlemci yormaz
+  const ro = new ResizeObserver(boyut); ro.observe(kutu);
+
+  const bk = document.getElementById('b-kose'), bu = document.getElementById('b-ust'), bs = document.getElementById('b-kes');
+  bk.onclick = () => { kose(); bk.setAttribute('aria-pressed','true'); bu.setAttribute('aria-pressed','false'); };
+  bu.onclick = () => { ust(); bu.setAttribute('aria-pressed','true'); bk.setAttribute('aria-pressed','false'); };
+  bs.onclick = () => {
+    const kes = bs.getAttribute('aria-pressed') !== 'true';
+    bs.setAttribute('aria-pressed', String(kes));
+    for (const m of duvarlar) {
+      const {z1, z2} = m.userData, ust = kes ? Math.min(z2, 110) : z2;
+      m.visible = ust > z1;
+      if (m.visible) { m.scale.y = (ust - z1) / (z2 - z1); m.position.y = (z1 + ust) / 2; }
+    }
+    ciz();
+  };
+  boyut(); kose();
+}
+}
+</script>
+</body>
+</html>
